@@ -1,0 +1,44 @@
+#SAMPLES = ["75145", "75007", "75339", "75365"]
+#SAMPLES = ["75007", ]
+
+rule all:
+    input:
+        "results/merged_histograms.pickle"
+
+rule pear_merge:
+    input:
+        read1="data/samples/75007_R1.fastq",
+        read2="data/samples/75007_R2.fastq"
+    output:
+        assembled="results/merged/75007.assembled.fastq",
+        discarded="results/merged/75007.discarded.fastq",
+        unassembled_read1="results/merged/75007.unassembled.forward.fastq",
+        unassembled_read2="results/merged/75007.unassembled.reverse.fastq"
+    log:
+        'logs/pear.75007.log'
+    params:
+        pval=".01",
+        extra="-v 40 -m 300"
+    threads: 4
+    resources:
+        mem_mb=4000 # define amount of memory to be used by pear
+    wrapper:
+        "v1.25.0/bio/pear"
+
+rule map_merged_reads:
+    input:
+        fq="results/merged/75007.assembled.fastq",
+        index="om6_index/index"
+    output:
+        "results/mapped_sorted/75007.bam"
+    shell:
+        "bowtie2 --seed 1 -p 1 -x {input.index} -U {input.fq} | samtools view -bS - | samtools sort -o {output}"
+
+
+rule parse_hists:
+    input:
+        "results/mapped_sorted/75007.bam"
+    output:
+        "results/merged_histograms.pickle"
+    script:
+        "scripts/parse_and_merge.py"
